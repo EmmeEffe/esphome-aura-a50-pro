@@ -1,0 +1,48 @@
+esphome:
+  name: brmesh-bridge #aura-a50-pro-test
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+logger:
+  level: DEBUG
+
+web_server:
+  port: 80
+
+api:
+
+ota:
+  - platform: esphome
+
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+
+esp32_ble_tracker:
+
+ble_client:
+  - mac_address: F8:1B:DA:BA:15:C9
+    id: aura_ble
+
+external_components:
+  - source:
+      type: local
+      path: ./components
+
+aura_a50_pro:
+  ble_client_id: aura_ble
+  name: "Aura A50 Pro"
+
+  service_uuid: "27758daa-bf3a-4ac6-bee5-6259ccb7c9b7"
+  characteristic_uuid: "27758d22-bf3a-4ac6-bee5-6259ccb7c9b7"
+  command_service_uuid: "27758daa-bf3a-4ac6-bee5-6259ccb7c9b7"
+  command_characteristic_uuid: "27758d11-bf3a-4ac6-bee5-6259ccb7c9b7"
+
+
+  source:
+    name: "Aura A50 Pro Source"
