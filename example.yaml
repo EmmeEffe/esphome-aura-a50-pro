@@ -1,5 +1,9 @@
 esphome:
   name: brmesh-bridge #aura-a50-pro-test
+  
+  devices:
+    - id: aura_device
+      name: "Aura A50 Pro"
 
 esp32:
   board: esp32dev
@@ -37,6 +41,7 @@ external_components:
 aura_a50_pro:
   ble_client_id: aura_ble
   name: "Aura A50 Pro"
+  device_id: aura_device
 
   service_uuid: "27758daa-bf3a-4ac6-bee5-6259ccb7c9b7"
   characteristic_uuid: "27758d22-bf3a-4ac6-bee5-6259ccb7c9b7"
@@ -46,3 +51,4 @@ aura_a50_pro:
 
   source:
     name: "Aura A50 Pro Source"
+    device_id: aura_device
