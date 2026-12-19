@@ -7,6 +7,7 @@
 #include "esphome/components/ble_client/ble_client.h"
 #include "esphome/components/esp32_ble_tracker/esp32_ble_tracker.h"
 #include "esphome/components/media_player/media_player.h"
+#include "esphome/components/select/select.h"
 #include "esphome/components/text_sensor/text_sensor.h"
 
 namespace esphome {
@@ -33,6 +34,14 @@ enum SourceType : uint8_t {
   e_source_usb = 0x04
 };
 
+class AuraA50Pro;
+
+// Select per la sorgente: scrive la proprietà 0x02 della cassa.
+class AuraSourceSelect : public select::Select, public Parented<AuraA50Pro> {
+ protected:
+  void control(const std::string &value) override;
+};
+
 class AuraA50Pro : public Component,
                    public ble_client::BLEClientNode,
                    public media_player::MediaPlayer {
@@ -50,6 +59,11 @@ class AuraA50Pro : public Component,
   void set_source_type(const std::string &source_type) {
     this->publish_source_(source_type);
   }
+
+  // Scrive la proprietà 0x02 (sorgente). Valori: 1 Optical, 2 Bluetooth,
+  // 3 AUX, 4 USB, 0x10 eARC. Ritorna false se il valore non è valido o
+  // l'invio fallisce. Il text sensor si aggiorna solo se la cassa conferma.
+  bool set_source(uint8_t source);
 
   void set_service_uuid(std::array<uint8_t, 16> uuid) {
     this->service_uuid_ =
@@ -75,6 +89,14 @@ class AuraA50Pro : public Component,
   void set_source_sensor(text_sensor::TextSensor *sensor) {
     this->source_sensor_ = sensor;
   }
+
+  void set_source_select(AuraSourceSelect *select) {
+    this->source_select_ = select;
+    select->set_parent(this);
+  }
+
+  // Come set_source(uint8_t), ma con il nome (Optical, Bluetooth, AUX, USB, eARC).
+  bool set_source(const std::string &source);
 
  protected:
   void control(const media_player::MediaPlayerCall &call) override;
@@ -106,6 +128,7 @@ class AuraA50Pro : public Component,
   bool muted_{false};
   std::string source_type_{"unknown"};
   text_sensor::TextSensor *source_sensor_{nullptr};
+  AuraSourceSelect *source_select_{nullptr};
 };
 
 }  // namespace aura_a50_pro

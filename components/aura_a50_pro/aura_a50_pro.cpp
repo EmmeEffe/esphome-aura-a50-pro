@@ -3,6 +3,7 @@
 #include "esphome/core/log.h"
 #include "esphome/core/helpers.h"
 
+#include <cstring>
 #include <vector>
 
 namespace esphome {
@@ -10,17 +11,30 @@ namespace aura_a50_pro {
 
 static const char *const TAG = "aura_a50_pro";
 
+// Compat con ESPHome recenti: to_string()/format_hex_pretty() sono stati rimossi.
+static std::string uuid_str(const esp32_ble_tracker::ESPBTUUID &uuid) {
+  char buf[40];  // >= UUID_STR_LEN (37)
+  return uuid.to_str(buf);
+}
+
+static std::string hex_str(const uint8_t *data, size_t length) {
+  std::string out(format_hex_pretty_size(length), '\0');
+  format_hex_pretty_to(&out[0], out.size(), data, length);
+  out.resize(strlen(out.c_str()));
+  return out;
+}
+
 void AuraA50Pro::dump_config() {
   ESP_LOGCONFIG(TAG, "Aura A50 Pro");
   ESP_LOGCONFIG(TAG, "  Service UUID: %s",
-                this->service_uuid_.to_string().c_str());
+                uuid_str(this->service_uuid_).c_str());
   ESP_LOGCONFIG(TAG, "  Characteristic UUID: %s",
-                this->characteristic_uuid_.to_string().c_str());
+                uuid_str(this->characteristic_uuid_).c_str());
   ESP_LOGCONFIG(TAG, "  Command Service UUID: %s",
-                this->command_service_uuid_.to_string().c_str());
+                uuid_str(this->command_service_uuid_).c_str());
   if (this->has_command_characteristic_uuid_) {
     ESP_LOGCONFIG(TAG, "  Command Characteristic UUID: %s",
-                  this->command_characteristic_uuid_.to_string().c_str());
+                  uuid_str(this->command_characteristic_uuid_).c_str());
   } else {
     ESP_LOGCONFIG(TAG, "  Command Characteristic UUID: auto");
   }
@@ -142,7 +156,7 @@ void AuraA50Pro::gattc_event_handler(
       ESP_LOGD(
           TAG,
           "RX: %s",
-          format_hex_pretty(
+          hex_str(
               param->notify.value,
               param->notify.value_len)
               .c_str());
@@ -183,7 +197,7 @@ void AuraA50Pro::parse_payload_(
     ESP_LOGW(
         TAG,
         "Unknown packet: %s",
-        format_hex_pretty(data, length).c_str());
+        hex_str(data, length).c_str());
     return;
   }
 
@@ -281,7 +295,7 @@ void AuraA50Pro::parse_payload_(
           TAG,
           "Unknown property 0x%02X: %s",
           type,
-          format_hex_pretty(data, length).c_str());
+          hex_str(data, length).c_str());
       break;
   }
 }
@@ -315,8 +329,8 @@ bool AuraA50Pro::resolve_command_characteristic_() {
       ESP_LOGW(
           TAG,
           "Command characteristic %s not found in service %s",
-          this->command_characteristic_uuid_.to_string().c_str(),
-          this->command_service_uuid_.to_string().c_str());
+          uuid_str(this->command_characteristic_uuid_).c_str(),
+          uuid_str(this->command_service_uuid_).c_str());
       return false;
     }
   } else {
@@ -325,7 +339,7 @@ bool AuraA50Pro::resolve_command_characteristic_() {
       ESP_LOGW(
           TAG,
           "Command service %s not found",
-          this->command_service_uuid_.to_string().c_str());
+          uuid_str(this->command_service_uuid_).c_str());
       return false;
     }
 
@@ -344,7 +358,7 @@ bool AuraA50Pro::resolve_command_characteristic_() {
       ESP_LOGW(
           TAG,
           "No writable characteristic found in command service %s",
-          this->command_service_uuid_.to_string().c_str());
+          uuid_str(this->command_service_uuid_).c_str());
       return false;
     }
   }
@@ -359,7 +373,7 @@ bool AuraA50Pro::resolve_command_characteristic_() {
   ESP_LOGI(
       TAG,
       "Command characteristic ready, uuid=%s handle=0x%04X write_type=%s",
-      chr->uuid.to_string().c_str(),
+      uuid_str(chr->uuid).c_str(),
       this->command_handle_,
       this->command_write_type_ == ESP_GATT_WRITE_TYPE_RSP
           ? "response"
@@ -395,7 +409,7 @@ bool AuraA50Pro::send_command_(uint8_t property_id, const uint8_t *payload, size
   ESP_LOGD(
       TAG,
       "TX: %s",
-      format_hex_pretty(frame.data(), frame.size()).c_str());
+      hex_str(frame.data(), frame.size()).c_str());
 
   esp_err_t err = esp_ble_gattc_write_char(
       this->parent()->get_gattc_if(),
@@ -416,6 +430,39 @@ bool AuraA50Pro::send_command_(uint8_t property_id, const uint8_t *payload, size
 
 bool AuraA50Pro::send_command_(uint8_t property_id, uint8_t property_value) {
   return this->send_command_(property_id, &property_value, 1);
+}
+
+bool AuraA50Pro::set_source(uint8_t source) {
+  if (strcmp(this->source_type_to_string_(source), "unknown") == 0) {
+    ESP_LOGW(TAG, "Invalid source value: 0x%02X", source);
+    return false;
+  }
+
+  ESP_LOGI(TAG, "Sending source command: 0x%02X = %s", source,
+           this->source_type_to_string_(source));
+  return this->send_command_(e_source, source);
+}
+
+bool AuraA50Pro::set_source(const std::string &source) {
+  static const struct {
+    const char *name;
+    uint8_t value;
+  } kSources[] = {
+      {"Optical", e_source_opt},   {"Bluetooth", e_source_bluetooth},
+      {"AUX", e_source_aux},       {"USB", e_source_usb},
+      {"eARC", e_source_eARC},
+  };
+  for (const auto &s : kSources) {
+    if (source == s.name)
+      return this->set_source(s.value);
+  }
+  ESP_LOGW(TAG, "Unknown source name: %s", source.c_str());
+  return false;
+}
+
+void AuraSourceSelect::control(const std::string &value) {
+  // Lo stato del select si aggiorna solo quando la cassa conferma la sorgente.
+  this->parent_->set_source(value);
 }
 
 bool AuraA50Pro::send_power_command_(bool power) {
@@ -458,6 +505,8 @@ void AuraA50Pro::publish_source_(const std::string &source_type) {
   this->source_type_ = source_type;
   if (this->source_sensor_ != nullptr)
     this->source_sensor_->publish_state(this->source_type_);
+  if (this->source_select_ != nullptr && this->source_type_ != "unknown")
+    this->source_select_->publish_state(this->source_type_);
   ESP_LOGI(TAG, "Source type: %s", this->source_type_.c_str());
   this->publish_state();
 }

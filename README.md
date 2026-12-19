@@ -112,6 +112,17 @@ Currently supported state information includes:
 
 The current input source can optionally be exposed as a separate `text_sensor`.
 
+The input source can also be changed with an optional `select` (`source_select`), which writes property `0x02`:
+
+```yaml
+aura_a50_pro:
+  # ...
+  source_select:
+    name: "Aura A50 Pro Source Select"
+```
+
+Options: `Optical`, `Bluetooth`, `AUX`, `USB`, `eARC`. The select state follows the source reported by the soundbar, so it updates only once the soundbar confirms the change. `set_source(uint8_t)` / `set_source(const std::string &)` are also available from lambdas.
+
 Example entities:
 
 ```text

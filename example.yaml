@@ -52,3 +52,7 @@ aura_a50_pro:
   source:
     name: "Aura A50 Pro Source"
     device_id: aura_device
+
+  source_select:
+    name: "Aura A50 Pro Source Select"
+    device_id: aura_device

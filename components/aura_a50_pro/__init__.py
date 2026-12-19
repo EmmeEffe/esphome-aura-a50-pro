@@ -1,7 +1,7 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
 
-from esphome.components import ble_client, media_player, text_sensor
+from esphome.components import ble_client, media_player, select, text_sensor
 from esphome.const import CONF_ID
 
 
@@ -12,6 +12,9 @@ CONF_COMMAND_SERVICE_UUID = "command_service_uuid"
 CONF_COMMAND_CHARACTERISTIC_UUID = "command_characteristic_uuid"
 
 CONF_SOURCE = "source"
+CONF_SOURCE_SELECT = "source_select"
+
+SOURCE_OPTIONS = ["Optical", "Bluetooth", "AUX", "USB", "eARC"]
 
 
 DEPENDENCIES = [
@@ -21,11 +24,17 @@ DEPENDENCIES = [
 AUTO_LOAD = [
     "media_player",
     "text_sensor",
+    "select",
 ]
 
 
 aura_a50_pro_ns = cg.esphome_ns.namespace("aura_a50_pro")
 
+
+AuraSourceSelect = aura_a50_pro_ns.class_(
+    "AuraSourceSelect",
+    select.Select,
+)
 
 AuraA50Pro = aura_a50_pro_ns.class_(
     "AuraA50Pro",
@@ -59,6 +68,10 @@ CONFIG_SCHEMA = (
             cv.Optional(
                 CONF_SOURCE
             ): text_sensor.text_sensor_schema(),
+
+            cv.Optional(
+                CONF_SOURCE_SELECT
+            ): select.select_schema(AuraSourceSelect),
         }
     )
     .extend(cv.COMPONENT_SCHEMA)
@@ -152,5 +165,23 @@ async def to_code(config):
         cg.add(
             var.set_source_sensor(
                 source
+            )
+        )
+
+
+    # ---------------------------------------------------------
+    # Select Source (scrittura sorgente)
+    # ---------------------------------------------------------
+
+    if CONF_SOURCE_SELECT in config:
+
+        source_select = await select.new_select(
+            config[CONF_SOURCE_SELECT],
+            options=SOURCE_OPTIONS,
+        )
+
+        cg.add(
+            var.set_source_select(
+                source_select
             )
         )
